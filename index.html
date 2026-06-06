@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🐑 羊了个羊</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+body {
+  font-family: -apple-system, 'PingFang SC', 'Helvetica Neue', sans-serif;
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 30%, #d97706 100%);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.game-container {
+  width: 100%;
+  max-width: 480px;
+  height: 100vh;
+  max-height: 900px;
+  background: linear-gradient(180deg, #fde68a 0%, #fcd34d 100%);
+  border-radius: 24px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Header */
+.header {
+  padding: 16px 20px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 100;
+}
+.header h1 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #92400e;
+  letter-spacing: 1px;
+}
+.header .stats {
+  display: flex;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #92400e;
+}
+.header .stats span {
+  background: rgba(255,255,255,0.6);
+  padding: 4px 10px;
+  border-radius: 12px;
+}
+
+/* Game Board */
+.board {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  margin: 0 8px;
+}
+
+.tiles-layer {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.tile {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  border-radius: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 28px;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  will-change: transform;
+}
+
+.tile.layer-0 {
+  background: linear-gradient(145deg, #fef3c7, #fde68a);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.8);
+  border: 1.5px solid #fbbf24;
+}
+.tile.layer-1 {
+  background: linear-gradient(145deg, #fef9c3, #fef08a);
+  box-shadow: 0 3px 6px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.8);
+  border: 1.5px solid #facc15;
+}
+.tile.layer-2 {
+  background: linear-gradient(145deg, #fff7ed, #ffedd5);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.8);
+  border: 1.5px solid #fb923c;
+}
+.tile.blocked {
+  filter: brightness(0.85) saturate(0.7);
+  cursor: not-allowed;
+}
+.tile.blocked.layer-0 { filter: brightness(0.8) saturate(0.6); }
+.tile.blocked.layer-1 { filter: brightness(0.85) saturate(0.65); }
+.tile.blocked.layer-2 { filter: brightness(0.9) saturate(0.7); }
+.tile:not(.blocked):active {
+  transform: scale(0.92);
+}
+.tile.selected {
+  animation: pop 0.3s ease;
+  box-shadow: 0 0 0 3px #ef4444, 0 4px 12px rgba(239,68,68,0.4) !important;
+}
+@keyframes pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+.tile.removing {
+  animation: removeTile 0.35s ease forwards;
+}
+@keyframes removeTile {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0) rotate(20deg); opacity: 0; }
+}
+.tile.flying {
+  animation: flyToSlot 0.3s ease forwards;
+  z-index: 999 !important;
+}
+@keyframes flyToSlot {
+  0% { transform: scale(1); }
+  100% { transform: scale(0.6); opacity: 0.8; }
+}
+
+/* Slot Bar */
+.slot-bar {
+  padding: 10px 12px 16px;
+  background: linear-gradient(0deg, #b45309 0%, #d97706 100%);
+  border-top: 2px solid #92400e;
+  z-index: 100;
+  min-height: 100px;
+}
+.slot-bar-inner {
+  background: rgba(0,0,0,0.2);
+  border-radius: 14px;
+  padding: 8px;
+  display: flex;
+  gap: 6px;
+  min-height: 66px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+.slot {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.15);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 24px;
+  transition: all 0.2s;
+  border: 1.5px dashed rgba(255,255,255,0.2);
+}
+.slot.filled {
+  background: rgba(255,255,255,0.9);
+  border: 1.5px solid #fbbf24;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  animation: slotIn 0.2s ease;
+}
+@keyframes slotIn {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.slot.matched {
+  animation: matchFlash 0.5s ease forwards;
+}
+@keyframes matchFlash {
+  0% { background: rgba(34,197,94,0.9); transform: scale(1); }
+  50% { background: rgba(34,197,94,1); transform: scale(1.2); }
+  100% { background: transparent; transform: scale(0); }
+}
+
+/* Controls */
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 0 0;
+}
+.controls button {
+  padding: 6px 18px;
+  border: none;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  background: rgba(255,255,255,0.85);
+  color: #92400e;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+.controls button:active {
+  transform: scale(0.92);
+}
+.controls button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Overlay */
+.overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6);
+  display: none;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+.overlay.show {
+  display: flex;
+}
+.overlay-box {
+  background: white;
+  border-radius: 20px;
+  padding: 32px 40px;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  animation: modalIn 0.3s ease;
+}
+@keyframes modalIn {
+  0% { transform: scale(0.8) translateY(20px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.overlay-box .emoji {
+  font-size: 64px;
+  margin-bottom: 12px;
+}
+.overlay-box h2 {
+  font-size: 24px;
+  color: #1f2937;
+  margin-bottom: 8px;
+}
+.overlay-box p {
+  font-size: 14px;
+  color: #6b7280;
+  margin-bottom: 20px;
+}
+.overlay-box .btn-restart {
+  padding: 12px 36px;
+  border: none;
+  border-radius: 24px;
+  font-size: 16px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: white;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(217,119,6,0.4);
+  transition: transform 0.15s;
+}
+.overlay-box .btn-restart:active {
+  transform: scale(0.95);
+}
+
+/* Responsive */
+@media (max-width: 420px) {
+  .game-container { border-radius: 0; max-height: 100vh; }
+  .tile { width: 50px; height: 50px; font-size: 24px; }
+  .slot { width: 44px; height: 44px; font-size: 20px; }
+  .header h1 { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+
+<div class="game-container" id="app">
+  <!-- Header -->
+  <div class="header">
+    <h1>🐑 羊了个羊</h1>
+    <div class="stats">
+      <span>剩余 <b id="remainingCount">0</b></span>
+      <span>层 <b id="layerCount">0</b></span>
+    </div>
+  </div>
+
+  <!-- Board -->
+  <div class="board" id="board">
+    <div class="tiles-layer" id="tilesContainer"></div>
+  </div>
+
+  <!-- Slot Bar -->
+  <div class="slot-bar">
+    <div class="slot-bar-inner" id="slotContainer"></div>
+    <div class="controls">
+      <button id="btnUndo" disabled>↩ 撤回</button>
+      <button id="btnShuffle">🔀 洗牌</button>
+    </div>
+  </div>
+
+  <!-- Overlay -->
+  <div class="overlay" id="overlay">
+    <div class="overlay-box">
+      <div class="emoji" id="resultEmoji">🎉</div>
+      <h2 id="resultTitle">恭喜通关！</h2>
+      <p id="resultDesc">你太厉害了！</p>
+      <button class="btn-restart" id="btnRestart">🔄 再来一局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==============================
+//  🐑 羊了个羊 - 完整游戏逻辑
+// ==============================
+
+const TILE_SIZE = 58;
+const GAP = 4;
+const SLOT_MAX = 7;
+
+const EMOJIS = ['🐑','❤️','🌟','🎈','🌸','🍀','👑','💎','🎯','🏆','🌙','⭐','🦋','🌺','🍭','🎪','🐱','🐶','🐰','🐼'];
+const LAYER_COLORS = ['#fef3c7','#fef9c3','#fff7ed'];
+
+// ---------- State ----------
+let state = {
+  tiles: [],
+  slots: [],
+  tileTypes: [],
+  selected: null,
+  history: [],
+  gameOver: false
+};
+
+// ---------- Layout ----------
+function generateLayout() {
+  const positions = [];
+  // Layer 0: 7x4 grid centered
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 7; c++)
+      positions.push({ col: c, row: r, layer: 0 });
+  // Layer 1: 5x3 grid offset
+  for (let r = 0; r < 3; r++)
+    for (let c = 0; c < 5; c++)
+      positions.push({ col: c + 1, row: r + 0.5, layer: 1 });
+  // Layer 2: 3x2 grid
+  for (let r = 0; r < 2; r++)
+    for (let c = 0; c < 3; c++)
+      positions.push({ col: c + 2, row: r + 1, layer: 2 });
+  return positions;
+}
+
+function calcPos(col, row) {
+  return {
+    x: col * (TILE_SIZE + GAP),
+    y: row * (TILE_SIZE + GAP)
+  };
+}
+
+function tilesOverlap(t1, t2) {
+  // t1 = higher layer, t2 = lower layer
+  const p1 = calcPos(t1.col, t1.row);
+  const p2 = calcPos(t2.col, t2.row);
+  const overlapX = Math.abs(p1.x - p2.x) < (TILE_SIZE - 4);
+  const overlapY = Math.abs(p1.y - p2.y) < (TILE_SIZE - 4);
+  return overlapX && overlapY;
+}
+
+function getBlockingTiles(tile, allTiles) {
+  return allTiles.filter(t =>
+    t.id !== tile.id &&
+    t.layer > tile.layer &&
+    !t.removed &&
+    tilesOverlap(t, tile)
+  );
+}
+
+function isBlocked(tile, allTiles) {
+  return getBlockingTiles(tile, allTiles).length > 0;
+}
+
+// ---------- Init Game ----------
+function initGame() {
+  const layout = generateLayout();
+  const count = layout.length;
+  const numTypes = Math.floor(count / 3);
+  const types = [];
+  for (let i = 0; i < numTypes; i++) {
+    types.push(i, i, i);
+  }
+  // Shuffle types
+  for (let i = types.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [types[i], types[j]] = [types[j], types[i]];
+  }
+
+  state.tiles = layout.map((pos, i) => ({
+    id: i,
+    col: pos.col,
+    row: pos.row,
+    layer: pos.layer,
+    type: types[i],
+    emoji: EMOJIS[types[i] % EMOJIS.length],
+    removed: false
+  }));
+  state.slots = [];
+  state.history = [];
+  state.gameOver = false;
+  state.selected = null;
+  state.tileTypes = types;
+
+  updateBlocked();
+  render();
+}
+
+function updateBlocked() {
+  const active = state.tiles.filter(t => !t.removed);
+  active.forEach(t => {
+    t.blocked = isBlocked(t, active);
+  });
+}
+
+// ---------- Game Actions ----------
+function selectTile(tileId) {
+  if (state.gameOver) return;
+  const tile = state.tiles.find(t => t.id === tileId);
+  if (!tile || tile.removed || tile.blocked) return;
+  if (state.slots.length >= SLOT_MAX) return;
+
+  // Move to slot
+  tile.removed = true;
+  state.slots.push({ type: tile.type, emoji: tile.emoji, tileId: tile.id });
+  state.history.push({ action: 'add', tileId: tile.id });
+
+  updateBlocked();
+  checkMatch();
+  render();
+}
+
+function undo() {
+  if (state.gameOver) return;
+  if (state.history.length === 0) return;
+
+  const last = state.history[state.history.length - 1];
+  if (last.action === 'add') {
+    const tile = state.tiles.find(t => t.id === last.tileId);
+    if (tile) {
+      tile.removed = false;
+      const slotIdx = state.slots.findIndex(s => s.tileId === last.tileId);
+      if (slotIdx !== -1) state.slots.splice(slotIdx, 1);
+      state.history.pop();
+    }
+  }
+  updateBlocked();
+  render();
+}
+
+function shuffle() {
+  if (state.gameOver) return;
+  if (state.slots.length === 0) {
+    // Even if no slots, reshuffle remaining board tiles
+    reshuffleBoardTiles();
+    render();
+    return;
+  }
+
+  // Return slot tiles back to the board as new unremoved tiles
+  const slotTiles = state.slots.map(s => {
+    const orig = state.tiles.find(t => t.id === s.tileId);
+    if (orig) {
+      orig.removed = false;
+      orig.type = s.type;
+      orig.emoji = s.emoji;
+    }
+    return orig;
+  });
+  state.slots = [];
+  state.history = [];
+
+  reshuffleBoardTiles();
+  updateBlocked();
+  render();
+}
+
+function reshuffleBoardTiles() {
+  const active = state.tiles.filter(t => !t.removed);
+  const usedTypes = active.map(t => t.type);
+  // Fisher-Yates shuffle
+  for (let i = usedTypes.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [usedTypes[i], usedTypes[j]] = [usedTypes[j], usedTypes[i]];
+  }
+  active.forEach((t, i) => {
+    t.type = usedTypes[i];
+    t.emoji = EMOJIS[usedTypes[i] % EMOJIS.length];
+  });
+}
+
+function checkMatch() {
+  let matched = true;
+  while (matched) {
+    matched = false;
+    // Group slots by type
+    const groups = {};
+    state.slots.forEach(s => {
+      if (!groups[s.type]) groups[s.type] = [];
+      groups[s.type].push(s);
+    });
+
+    // Find groups of 3
+    for (const [type, list] of Object.entries(groups)) {
+      if (list.length >= 3) {
+        // Remove these 3 from slots
+        const toRemove = list.slice(0, 3);
+        toRemove.forEach(s => {
+          const idx = state.slots.findIndex(x => x.tileId === s.tileId);
+          if (idx !== -1) state.slots.splice(idx, 1);
+        });
+        // Mark history
+        state.history.push({ action: 'match', type: parseInt(type) });
+        matched = true;
+        break; // restart loop to check for more matches
+      }
+    }
+  }
+
+  // Check win
+  const remaining = state.tiles.filter(t => !t.removed);
+  if (remaining.length === 0 && state.slots.length === 0) {
+    state.gameOver = true;
+    showResult(true);
+    return;
+  }
+
+  // Check lose
+  if (state.slots.length >= SLOT_MAX) {
+    state.gameOver = true;
+    showResult(false);
+  }
+}
+
+function showResult(win) {
+  const overlay = document.getElementById('overlay');
+  const emoji = document.getElementById('resultEmoji');
+  const title = document.getElementById('resultTitle');
+  const desc = document.getElementById('resultDesc');
+
+  if (win) {
+    emoji.textContent = '🎉';
+    title.textContent = '恭喜通关！';
+    desc.textContent = '你太厉害了！🐑🐑🐑';
+  } else {
+    emoji.textContent = '😵';
+    title.textContent = '游戏结束';
+    desc.textContent = '槽位已满，再来一次吧！';
+  }
+  overlay.classList.add('show');
+}
+
+// ---------- Render ----------
+function render() {
+  const container = document.getElementById('tilesContainer');
+  const slotContainer = document.getElementById('slotContainer');
+  const remainingEl = document.getElementById('remainingCount');
+  const layerEl = document.getElementById('layerCount');
+  const btnUndo = document.getElementById('btnUndo');
+
+  // Stats
+  const active = state.tiles.filter(t => !t.removed);
+  remainingEl.textContent = active.length;
+  const maxLayer = active.length > 0 ? Math.max(...active.map(t => t.layer)) + 1 : 0;
+  layerEl.textContent = maxLayer;
+
+  // Undo button
+  btnUndo.disabled = state.history.length === 0 || state.gameOver;
+
+  // Tiles
+  const board = document.getElementById('board');
+  const boardW = board.clientWidth;
+  const boardH = board.clientHeight;
+
+  // Calculate bounds
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const tilePositions = state.tiles.map(t => {
+    const pos = calcPos(t.col, t.row);
+    if (pos.x < minX) minX = pos.x;
+    if (pos.y < minY) minY = pos.y;
+    if (pos.x + TILE_SIZE > maxX) maxX = pos.x + TILE_SIZE;
+    if (pos.y + TILE_SIZE > maxY) maxY = pos.y + TILE_SIZE;
+    return { ...t, ...pos };
+  });
+
+  const totalW = maxX - minX + TILE_SIZE;
+  const totalH = maxY - minY + TILE_SIZE;
+  const offsetX = Math.max(0, (boardW - totalW) / 2 - minX);
+  const offsetY = Math.max(0, (boardH - totalH) / 2 - minY);
+
+  container.innerHTML = '';
+  // Render layer by layer (bottom first)
+  for (let layer = 0; layer <= 2; layer++) {
+    const layerTiles = tilePositions.filter(t => t.layer === layer && !t.removed);
+    // Sort so top-most in each layer renders on top
+    layerTiles.sort((a, b) => (a.col + a.row * 20) - (b.col + b.row * 20));
+
+    layerTiles.forEach(t => {
+      const el = document.createElement('div');
+      el.className = `tile layer-${layer}`;
+      if (t.blocked) el.classList.add('blocked');
+      el.textContent = t.emoji;
+      el.style.left = (t.x + offsetX) + 'px';
+      el.style.top = (t.y + offsetY) + 'px';
+      el.style.width = TILE_SIZE + 'px';
+      el.style.height = TILE_SIZE + 'px';
+      el.style.zIndex = layer * 100 + Math.floor(t.col + t.row * 10);
+      el.dataset.id = t.id;
+      el.addEventListener('click', () => selectTile(t.id));
+      el.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        selectTile(t.id);
+      });
+      container.appendChild(el);
+    });
+  }
+
+  // Slots
+  slotContainer.innerHTML = '';
+  for (let i = 0; i < SLOT_MAX; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    if (state.slots[i]) {
+      slot.classList.add('filled');
+      slot.textContent = state.slots[i].emoji;
+    }
+    slotContainer.appendChild(slot);
+  }
+
+  // Trigger match animation
+  const hasMatch = state.history.filter(h => h.action === 'match').length > 0;
+  if (hasMatch) {
+    // Just visual flash on last match
+    const filledSlots = slotContainer.querySelectorAll('.slot.filled');
+    filledSlots.forEach(el => {
+      el.classList.add('matched');
+      setTimeout(() => el.classList.remove('matched'), 500);
+    });
+  }
+}
+
+// ---------- Bootstrap ----------
+document.getElementById('btnRestart').addEventListener('click', () => {
+  document.getElementById('overlay').classList.remove('show');
+  initGame();
+});
+document.getElementById('btnUndo').addEventListener('click', undo);
+document.getElementById('btnShuffle').addEventListener('click', shuffle);
+
+// Handle resize
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => render(), 200);
+});
+
+// Start
+initGame();
+</script>
+</body>
+</html>
